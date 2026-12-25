@@ -1,0 +1,16 @@
+{
+  "name": "localgame",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A 5x5 capture board game for phones (two players on one device first; computer and online play later)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}
