@@ -81,3 +81,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .modal-actions { display: flex; flex-direction: column; gap: 10px; }
 
 @media (prefers-reduced-motion: reduce) { .piece, .piece.captured { transition: none; } }
+
+/* choice of the computer level */
+.levels { display: flex; flex-direction: column; gap: 8px; }
+.btn.level { flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; }
+.btn.level small { color: var(--muted); font-size: .85rem; }

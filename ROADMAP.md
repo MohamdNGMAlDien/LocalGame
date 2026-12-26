@@ -6,9 +6,10 @@ Done
 3. Two players on one device: menu, board, hints, animations, win dialog, restart.
 4. Arabic (default) and English texts, installable offline app, automatic publishing.
 5. Final rules: optional capture and chained jumps, match points, repeat warning and penalty, resign offer with a one-minute clock, random first player.
+6. Computer player: fast engine, five levels, background thread, level choice screen, tournament tool.
 
 Next (one small step at a time)
-- Play against the computer: a strong engine with levels from easy to master; it also scores every move (smart-move points, "best move" hint, rewards).
+- Use the engine's values for the "best move" hint, smart-move points and rewards (`analyze` is ready); tune the engine strength with more tournaments.
 - Merit points saved in the player's profile.
 - Sounds and small effects (they listen to the session events).
 - Saved settings and a simple player profile on the device.
