@@ -5,6 +5,7 @@ import { t, setLang, getLang, dirOf, LANGS } from '../i18n/index.js';
 import { Session, HumanController } from '../game/session.js';
 import { AIController } from '../game/aiController.js';
 import { LEVELS } from '../ai/levels.js';
+import { encodeRecord } from '../game/record.js';
 import { Accounts, LocalBackend } from '../account/accounts.js';
 import { countPieces } from '../core/rules.js';
 import { BoardView } from './boardView.js';
@@ -381,6 +382,20 @@ export class App {
       box.body.appendChild(el('p', '', t(reason)));
       box.body.appendChild(el('p', 'score-line', t('scoreLine', { a: names[0], sa: result.score[0], b: names[1], sb: result.score[1] })));
       result.merit.forEach((m, i) => m < 0 && box.body.appendChild(el('p', 'merit', t('meritLost', { n: -m, name: names[i] }))));
+      const copy = button('btn ghost', t('copyRecord'), async () => {
+        const text = encodeRecord({ first: this.session.first, level: this.setup.level, moves: this.session.history });
+        try {
+          await navigator.clipboard.writeText(text);
+          copy.textContent = t('copied');
+        } catch {
+          const area = el('textarea', 'field');
+          area.value = text;
+          area.readOnly = true;
+          box.body.appendChild(area);
+          area.select();
+        }
+      });
+      box.actions.appendChild(copy);
       box.actions.appendChild(button('btn primary', t('playAgain'), () => (box.close(), this.startGame(this.setup))));
       box.actions.appendChild(button('btn ghost', t('menu'), () => (box.close(), this.showHome())));
     }, 600);

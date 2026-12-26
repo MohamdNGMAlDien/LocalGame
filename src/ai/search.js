@@ -9,7 +9,7 @@
 // and a "quiescence" extension at the end of the search (captures are followed to the end so a fight is never cut in the middle).
 
 import { CELLS } from '../core/rules.js';
-import { FULL, NONE, genMoves, info, canJump, popcount, mvFrom, mvTo, mvCap, fromState, toCoreMove, rulesFor } from './fastGame.js';
+import { FULL, NONE, NEAR, genMoves, info, canJump, popcount, mvFrom, mvTo, mvCap, fromState, toCoreMove, rulesFor } from './fastGame.js';
 
 const INF = 100000;
 const MAX_PLY = 160;
@@ -19,6 +19,15 @@ const COL4 = COL0 << 4;
 export const DEFAULT_WEIGHTS = Object.freeze({
   piece: 10, // value of one piece (in match points)
   mobility: 1, // value of one free step
+  trapped: 0, // penalty for each piece that has no move at all (a trapped piece is as good as lost)
+  exposure: 0, // penalty per "line of attack" open to a piece: centre cells can be jumped in 2 directions, edges in 1, corners never
+});
+
+// how many directions an enemy could jump over a piece standing on each cell (0 corner, 1 edge, 2 centre)
+const EXPOSURE = Array.from({ length: CELLS }, (_, c) => {
+  const r = Math.floor(c / 5);
+  const k = c % 5;
+  return (r > 0 && r < 4 ? 1 : 0) + (k > 0 && k < 4 ? 1 : 0);
 });
 
 export class Engine {
@@ -30,6 +39,8 @@ export class Engine {
     this.R = rulesFor(rules);
     this.W = { ...DEFAULT_WEIGHTS, ...(opts.weights || {}) };
     this.useQ = opts.quiescence !== false;
+    this.pvs = opts.pvs === true; // (tested: no gain on this game, so off)
+    this.fastWin = opts.preferFast !== false; // a quicker win (or a slower loss) is worth a little more
     this.qMax = opts.qMax ?? 10;
     const bits = opts.ttBits ?? 18;
     this.ttMask = (1 << bits) - 1;
@@ -57,16 +68,39 @@ export class Engine {
   }
 
   /** Static value of a quiet position for the player to move. */
-  evaluate(mine, theirs) {
-    const W = this.W;
+  evaluate(mine, theirs, W = this.W) {
     let v = (popcount(mine) - popcount(theirs)) * W.piece;
+    const empty = ~(mine | theirs) & FULL;
     if (W.mobility) {
-      const empty = ~(mine | theirs) & FULL;
       const mob = (x) =>
         popcount((x >>> 5) & empty) + popcount((x << 5) & FULL & empty) + popcount(((x & ~COL0) >>> 1) & empty) + popcount(((x & ~COL4) << 1) & FULL & empty);
       v += (mob(mine) - mob(theirs)) * W.mobility;
     }
+    if (W.trapped || W.exposure) {
+      v += this._side(mine, theirs, empty, W) - this._side(theirs, mine, empty, W);
+    }
     return v;
+  }
+
+  // positional score of one side: pieces without any move and pieces open to attack count against it
+  _side(own, enemy, empty, W) {
+    let score = 0;
+    let bits = own;
+    while (bits) {
+      const low = bits & -bits;
+      bits ^= low;
+      const cell = 31 - Math.clz32(low);
+      score -= W.exposure * EXPOSURE[cell];
+      if (W.trapped) {
+        let free = false;
+        for (let d = 0; d < 4; d++) {
+          const near = NEAR[cell * 4 + d];
+          if (near >= 0 && (empty >> near) & 1) { free = true; break; }
+        }
+        if (!free && !canJump(cell, own, enemy)) score -= W.trapped;
+      }
+    }
+    return score;
   }
 
   // value (for the player who moves `m`) of playing move m in the position
@@ -96,7 +130,7 @@ export class Engine {
     if ((++this.nodes & 2047) === 0 && this.deadline && performance.now() > this.deadline) this.aborted = true;
     if (this.aborted) return 0;
     const R = this.R;
-    if (mine === 0) return -R.winBonus;
+    if (mine === 0) return -R.winBonus + (this.fastWin ? ply : 0);
     if (ply >= MAX_PLY - 2) return this.evaluate(mine, theirs);
 
     const useQ = this.useQ;
@@ -104,7 +138,7 @@ export class Engine {
     if (leaf && chain < 0 && (!useQ || depth < -this.qMax)) {
       // (the player to move must still have a move, otherwise the match is over)
       const buf0 = this.moves[ply];
-      if (genMoves(mine, theirs, chain, R, buf0) === 0) return R.blockedLoses ? -R.winBonus : 0;
+      if (genMoves(mine, theirs, chain, R, buf0) === 0) return R.blockedLoses ? -R.winBonus + (this.fastWin ? ply : 0) : 0;
       return this.evaluate(mine, theirs);
     }
 
@@ -128,7 +162,7 @@ export class Engine {
     const buf = this.moves[ply];
     const n = genMoves(mine, theirs, chain, R, buf);
     const jumps = info.jumps;
-    if (n === 0) return R.blockedLoses ? -R.winBonus : 0;
+    if (n === 0) return R.blockedLoses ? -R.winBonus + (this.fastWin ? ply : 0) : 0;
 
     const alphaOrig = alpha;
     let best = -INF;
@@ -172,7 +206,14 @@ export class Engine {
         const ts = sc[i]; sc[i] = sc[b]; sc[b] = ts;
       }
       const m = buf[i];
-      const v = this.childValue(mine, theirs, m, jumps, depth, alpha, beta, ply);
+      let v;
+      if (this.pvs && i > 0 && best > -INF) {
+        // the first move was searched fully; the others only have to prove they are not better (narrow window), else they are searched again
+        v = this.childValue(mine, theirs, m, jumps, depth, alpha, alpha + 1, ply);
+        if (!this.aborted && v > alpha && v < beta) v = this.childValue(mine, theirs, m, jumps, depth, alpha, beta, ply);
+      } else {
+        v = this.childValue(mine, theirs, m, jumps, depth, alpha, beta, ply);
+      }
       if (this.aborted) return 0;
       if (v > best) {
         best = v;
