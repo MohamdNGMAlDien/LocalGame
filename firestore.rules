@@ -1,0 +1,17 @@
+// Paste these into Firebase: Firestore Database -> Rules -> Publish.
+// Each player can read and change only his own profile; nobody else's. Nothing else in the database is open.
+// NOTE: for now the game itself writes merit and statistics, so a cheater could edit his own numbers.
+// Before ranked or online matches, results must be decided on a server, and these rules will forbid client writes to merit.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['name', 'merit', 'played', 'wins'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30;
+      allow update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'merit', 'played', 'wins']);
+    }
+  }
+}

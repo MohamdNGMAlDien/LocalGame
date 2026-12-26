@@ -5,6 +5,7 @@ import { t, setLang, getLang, dirOf, LANGS } from '../i18n/index.js';
 import { Session, HumanController } from '../game/session.js';
 import { AIController } from '../game/aiController.js';
 import { LEVELS } from '../ai/levels.js';
+import { Accounts, LocalBackend } from '../account/accounts.js';
 import { countPieces } from '../core/rules.js';
 import { BoardView } from './boardView.js';
 
@@ -24,13 +25,29 @@ const button = (cls, text, onClick, disabled = false) => {
 const buildId = () => (typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : 'dev');
 
 export class App {
-  constructor(root) {
+  constructor(root, accounts) {
     this.root = root;
     this.session = null;
+    this.where = 'home';
+    // accounts: the player's profile. The online part (Firebase) is loaded only when it is needed.
+    this.accounts =
+      accounts ||
+      new Accounts({
+        guestBackend: new LocalBackend(),
+        onlineBackend: () => import('../account/firebaseBackend.js').then((m) => m.createFirebaseBackend()),
+        guestName: t('guestName'),
+      });
+    this.accounts.on(() => this._accountChanged());
+  }
+
+  _accountChanged() {
+    if (this.where === 'home') this.showHome();
+    if (this.accountBox) this._renderAccount();
   }
 
   applyLang(code) {
     const lang = setLang(code);
+    this.accounts.guestName = t('guestName');
     document.documentElement.lang = lang;
     document.documentElement.dir = dirOf();
     try {
@@ -48,9 +65,12 @@ export class App {
   // ---------------------------------------------------------------- start menu
   showHome() {
     this._leaveGame();
+    this.where = 'home';
     const home = el('div', 'screen home');
     home.appendChild(el('h1', 'title', t('appName')));
     home.appendChild(el('p', 'tagline', t('tagline')));
+    const me = button('account-chip', `${this.accounts.name} · ${t('meritLine', { n: this.accounts.profile.merit })}`, () => this.showAccount());
+    home.appendChild(me);
     const menu = el('div', 'menu');
     menu.appendChild(button('btn primary', t('playAI'), () => this.showLevels()));
     menu.appendChild(button('btn', t('playLocal'), () => this.startGame({ mode: 'local' })));
@@ -75,6 +95,78 @@ export class App {
     for (const k of ['rules1', 'rules2', 'rules3', 'rules4', 'rules5']) list.appendChild(el('li', '', t(k)));
     box.body.appendChild(list);
     box.actions.appendChild(button('btn primary', t('close'), () => box.close()));
+  }
+
+  // the account box: sign in / create account (guest) or the profile (signed in)
+  showAccount() {
+    this.accountBox = this._modal(t('account'));
+    this._renderAccount();
+  }
+
+  _renderAccount() {
+    const box = this.accountBox;
+    if (!box || !box.body.isConnected) {
+      this.accountBox = null;
+      return;
+    }
+    const a = this.accounts;
+    box.body.textContent = '';
+    box.actions.textContent = '';
+    const close = () => {
+      box.close();
+      this.accountBox = null;
+    };
+    box.body.appendChild(el('p', 'who', a.name));
+    box.body.appendChild(el('p', '', t('meritLine', { n: a.profile.merit })));
+    box.body.appendChild(el('p', '', t('statsLine', { p: a.profile.played, w: a.profile.wins })));
+    if (a.signedIn) {
+      box.actions.appendChild(button('btn ghost', t('signOut'), () => a.signOut()));
+      box.actions.appendChild(button('btn primary', t('close'), close));
+      return;
+    }
+    box.body.appendChild(el('p', 'note', t('guestNote')));
+    const field = (type, key, auto) => {
+      const input = el('input', 'field');
+      input.type = type;
+      input.placeholder = t(key);
+      input.autocomplete = auto;
+      box.body.appendChild(input);
+      return input;
+    };
+    const name = field('text', 'fieldName', 'nickname');
+    const email = field('email', 'fieldEmail', 'email');
+    const pass = field('password', 'fieldPassword', 'current-password');
+    const msg = el('p', 'auth-msg');
+    box.body.appendChild(msg);
+    const run = async (fn) => {
+      msg.textContent = t('wait');
+      try {
+        await fn();
+        msg.textContent = '';
+      } catch (e) {
+        msg.textContent = this._authError(e);
+      }
+    };
+    box.actions.append(
+      button('btn primary', t('signIn'), () => run(() => a.signIn(email.value, pass.value))),
+      button('btn', t('signUp'), () => run(async () => {
+        if (!name.value.trim()) throw Object.assign(new Error('name'), { code: 'need-name' });
+        await a.signUp(name.value, email.value, pass.value);
+      })),
+      button('btn', t('googleSignIn'), () => run(() => a.signInGoogle())),
+      button('btn ghost', t('close'), close),
+    );
+  }
+
+  _authError(e) {
+    const code = String((e && e.code) || '');
+    if (code === 'need-name') return t('authNeedName');
+    if (/invalid-credential|wrong-password|user-not-found|invalid-email|missing-password|missing-email/.test(code)) return t('authBad');
+    if (code.includes('email-already-in-use')) return t('authExists');
+    if (code.includes('weak-password')) return t('authWeak');
+    if (/network|offline/.test(code)) return t('authNetwork');
+    if (code.includes('popup-closed') || code.includes('cancelled-popup')) return '';
+    return t('authFailed');
   }
 
   // the choice of the computer's level
@@ -107,6 +199,7 @@ export class App {
   // setup = { mode: 'local' } (two people, one device) or { mode: 'ai', level } (a person at the bottom against the computer)
   startGame(setup) {
     this._leaveGame();
+    this.where = 'game';
     this.setup = setup;
     this.human = new HumanController(); // in a local game one person-controller serves both players: they share the device
     if (setup.mode === 'ai') {
@@ -280,6 +373,8 @@ export class App {
     const title = result.winner === null ? t('draw') : t('winner', { name: names[result.winner] });
     const reason = { eliminated: 'reasonEliminated', blocked: 'reasonBlocked', resigned: 'reasonResigned', timeout: 'reasonTimeout', repetition: 'reasonRepetition' }[result.reason];
     // a short pause so the last capture can be seen before the box appears
+    // an account or guest profile keeps the statistics and merit of matches against the computer
+    if (this.setup.mode === 'ai') this.accounts.recordMatch({ won: result.winner === 0, merit: result.merit[0] }).catch(() => {});
     setTimeout(() => {
       if (!this.session || !this.session.state.result) return;
       const box = this._modal(title);

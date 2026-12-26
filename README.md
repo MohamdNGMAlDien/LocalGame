@@ -62,3 +62,14 @@ The rules as implemented are written in plain words in [docs/RULES.md](docs/RULE
 
 Strength is measured by tournaments, not promised: in the first measurements every level beat the one below it (20-0 in each pair up to "hard"; "master" beat "hard" 8-0 with a tenth of its time).
 
+
+## Accounts
+
+| File | What it does |
+|---|---|
+| `src/account/accounts.js` | `Accounts`: who is playing and the profile (name, merit, matches, wins). Works with any backend; a signed-out player is a guest whose profile stays on the device. |
+| `src/account/firebaseBackend.js` | The online accounts with Firebase (email + password, Google; profile in Firestore `users/{id}`). Loaded only when needed. |
+| `src/account/config.js` | Firebase connection settings (public by design). |
+| `firestore.rules` | The database rules: a player reads and changes only his own profile. Paste them in Firebase → Firestore → Rules. |
+
+Note: for now the game itself writes merit and statistics. Before online or ranked matches the results must be decided by a server and the rules will forbid client writes to merit.
