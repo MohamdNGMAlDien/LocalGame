@@ -73,3 +73,16 @@ Strength is measured by tournaments, not promised: in the first measurements eve
 | `firestore.rules` | The database rules: a player reads and changes only his own profile. Paste them in Firebase → Firestore → Rules. |
 
 Note: for now the game itself writes merit and statistics. Before online or ranked matches the results must be decided by a server and the rules will forbid client writes to merit.
+
+## Online friendly matches (rooms)
+
+| File | What it does |
+|---|---|
+| `src/online/rooms.js` | Room codes, the room format, the seeded random generator, and `MemoryRooms` (the same service in memory, for tests). |
+| `src/online/firebaseRooms.js` | The rooms in Firestore (`rooms/{code}`). |
+| `src/online/match.js` | `OnlineMatch`: a normal `Session` whose opponent is "the other phone". Moves travel through the room; every chance event comes from the room's seed, so both phones compute the same game. |
+
+How it works: one player creates a room (a 5-letter code), the friend types it. The host plays side 0, the guest side 1 (the board is turned so everybody sits at the bottom).
+Each phone checks every move with `core/rules.js`. Leaving a running match counts as giving up. Needs an account and enough merit points (`MIN_MERIT_ONLINE`).
+Not yet: move timer, reconnecting after a drop, random opponents (next stage), a server referee and merit changes (ranked stage).
+

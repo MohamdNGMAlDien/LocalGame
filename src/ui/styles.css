@@ -93,3 +93,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .modal .note { color: var(--muted); font-size: .85rem; }
 .field { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid #34495a; background: #0f1b24; color: inherit; font-size: 1rem; }
 .auth-msg { color: #f0a08a; min-height: 1.2em; font-size: .9rem; }
+
+/* online rooms */
+.field.code { text-align: center; letter-spacing: .3em; text-transform: uppercase; font-size: 1.3rem; }
+.room-code { text-align: center; font-size: 2.4rem; letter-spacing: .35em; font-weight: 800; margin: 14px 0; direction: ltr; }
