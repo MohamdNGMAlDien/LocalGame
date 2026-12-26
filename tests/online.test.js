@@ -76,3 +76,16 @@ test('an out-of-sync move is refused and stops the match with an error', async (
   await a.run();
   assert.equal(error.code, 'room/out-of-sync');
 });
+
+test('an older copy of the room arriving late is ignored', async () => {
+  const rooms = new MemoryRooms();
+  const { code } = await rooms.create(host);
+  const room = await rooms.join(code, guest);
+  let seen = null;
+  const fake = { watch: (c, cb) => { seen = cb; return () => {}; }, pushMove: async () => {}, resign: async () => {} };
+  const m = new OnlineMatch({ service: fake, code, side: 0, room, rules: { firstPlayer: 1 }, mine: idle() });
+  seen({ ...room, moves: ['17-12'] });
+  seen({ ...room, moves: [] }); // stale
+  assert.equal(m.room.moves.length, 1);
+  m.close();
+});
