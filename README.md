@@ -60,6 +60,10 @@ The rules as implemented are written in plain words in [docs/RULES.md](docs/RULE
 | `src/game/aiController.js` | Plugs the computer into a `Session` like any other player. |
 | `tools/tournament.mjs` | Computer against computer, to measure strength: `node tools/tournament.mjs 5 4 8 0.1` (level 5 vs level 4, 8 games, 10% of the time limit). |
 
+| `tools/tune.mjs` | Tries evaluation weights by playing versions against each other (`duel`, `climb`). |
+| `tools/replay.mjs` | Replays a match record (the end-of-match button "Copy match record") and shows moves where the computer would have played differently. |
+| `src/game/record.js` | Writes / reads the match record text. |
+
 Strength is measured by tournaments, not promised: in the first measurements every level beat the one below it (20-0 in each pair up to "hard"; "master" beat "hard" 8-0 with a tenth of its time).
 
 

@@ -28,6 +28,7 @@ export class Session {
     this.random = random || Math.random;
     this.timers = timers || realTimers;
     this.state = state || createGame(this.rules, this.random);
+    this.first = this.state.turn; // who started (needed to replay the match)
     this.history = []; // every move played: [{ from, to }], enough to replay the whole game
     this.listeners = new Set();
     this.stopped = false;

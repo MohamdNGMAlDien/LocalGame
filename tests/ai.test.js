@@ -77,7 +77,7 @@ function reference(state, depth, rules, engine) {
 test('alpha-beta search gives the same value as plain minimax on the core rules', () => {
   for (const [vi, variant] of VARIANTS.entries()) {
     const rules = { ...variant, firstPlayer: 0, repeatLimit: 9999 };
-    const engine = new Engine(rules, { quiescence: false, ttBits: 14 });
+    const engine = new Engine(rules, { quiescence: false, ttBits: 14, preferFast: false });
     for (let g = 0; g < 4; g++) {
       const random = rng(77 + vi * 10 + g);
       let state = createGame(rules, random);
@@ -151,4 +151,12 @@ test('levels are ordered by strength settings', () => {
     assert.ok(LEVELS[i].mistake <= LEVELS[i - 1].mistake);
     assert.ok(LEVELS[i].tolerance <= LEVELS[i - 1].tolerance);
   }
+});
+
+import { encodeRecord, decodeRecord } from '../src/game/record.js';
+test('a match record can be written and read back', () => {
+  const rec = { first: 1, level: 5, moves: [{ from: 17, to: 12 }, { from: 6, to: 11 }] };
+  assert.equal(encodeRecord(rec), 'LG1 first=1 level=5 moves=17-12,6-11');
+  assert.deepEqual(decodeRecord(encodeRecord(rec)), rec);
+  assert.throws(() => decodeRecord('hello'));
 });

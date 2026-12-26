@@ -16,7 +16,7 @@ export class ComputerPlayer {
     this.level = typeof level === 'number' ? levelById(level) : level;
     this.random = options.random || Math.random;
     this.timeScale = options.timeScale ?? 1;
-    this.engine = new Engine(this.rules, { ttBits: options.ttBits ?? 18, weights: options.weights });
+    this.engine = new Engine(this.rules, { ttBits: options.ttBits ?? 18, weights: options.weights, ...(options.engine || {}) });
   }
 
   /** Values of every legal move (best first). Used by the hint, by the move judge and by the computer itself. */
