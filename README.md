@@ -1,6 +1,6 @@
 # نط الكلب (LocalGame)
 
-A 5 × 5 capture board game for phones. Two players share one device for now; playing against the computer and online come next.
+A 5 × 5 capture board game for phones. Two players can share one device, or one player can play against the computer (five levels); online play comes next.
 Open it in a browser, or install it on the phone from the browser menu ("Add to home screen"): it then opens full screen and works offline.
 
 ## Run and test
@@ -38,7 +38,7 @@ Two ideas make later growth cheap:
 
 | Feature | Where it plugs in |
 | --- | --- |
-| Play against the computer | a new `src/ai/` controller (it reads `legalMoves`, returns a move); a menu button already exists (disabled) |
+| Computer player (done) | `src/ai/` (fast engine, search, levels, `ComputerPlayer`, background worker) and `src/game/aiController.js` |
 | Online matches | a server (Node, same `core/rules.js`) is the referee: it validates each move and relays it. The client gets a `RemoteController`. Moves and states are JSON already. |
 | Matchmaking, friends, chat rooms | the server side + new screens in `src/ui/`; the game session is not involved in them |
 | Special effects and sounds | listeners on the session events (`session.on(...)`) |
@@ -47,3 +47,18 @@ Two ideas make later growth cheap:
 | Accounts, profiles, merit points | the rules already report each match's merit change (`result.merit`); a profile module next to `session` stores it, first on the device, later on the server |
 
 The rules as implemented are written in plain words in [docs/RULES.md](docs/RULES.md).
+
+## The computer player
+
+| File | What it does |
+|---|---|
+| `src/ai/fastGame.js` | The same rules as `core/rules.js` in a fast form (two 25-bit numbers). A test checks that it gives exactly the same moves as the real rules. |
+| `src/ai/search.js` | The search: alpha-beta, iterative deepening, position memory, move ordering, capture extension. `analyze(state)` gives a value for **every** legal move (the base for the "best move" hint, move judging and rewards). |
+| `src/ai/levels.js` | The five levels (beginner, easy, medium, hard, master): depth, time per move, slips. All numbers are in one place. |
+| `src/ai/player.js` | `ComputerPlayer.choose(state)`: picks the move of a level, avoids repeating moves. |
+| `src/ai/worker.js` | Runs the computer in a background thread so the screen never freezes. |
+| `src/game/aiController.js` | Plugs the computer into a `Session` like any other player. |
+| `tools/tournament.mjs` | Computer against computer, to measure strength: `node tools/tournament.mjs 5 4 8 0.1` (level 5 vs level 4, 8 games, 10% of the time limit). |
+
+Strength is measured by tournaments, not promised: in the first measurements every level beat the one below it (20-0 in each pair up to "hard"; "master" beat "hard" 8-0 with a tenth of its time).
+

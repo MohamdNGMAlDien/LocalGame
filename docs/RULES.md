@@ -44,7 +44,7 @@ A "repetition" is a player playing the same move (the same piece from the same c
 ## Merit points (the player's rating over time)
 
 Merit points belong to the player's *account*, not to one match, and are meant to decide what a player may do (for example, a low rating can block
-ranked or online matches). The rules already report the change of each match (`result.merit`); storing them on the device, and later on the server, is a following step.
+ranked or online matches). **Decision:** at first, low merit points block playing online; more restrictions will be added later. The rules already report the change of each match (`result.merit`); storing them on the device, and later on the server, is a following step.
 
 ## Still to decide
 
