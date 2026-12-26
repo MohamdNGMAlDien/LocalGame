@@ -10,7 +10,7 @@ Done
 
 Next (one small step at a time)
 - Use the engine's values for the "best move" hint, smart-move points and rewards (`analyze` is ready); tune the engine strength with more tournaments.
-- Merit points saved in the player's profile.
+- (done: guest and account profile with merit and statistics.) Next for accounts: friends, ranked rules, server-side results.
 - Sounds and small effects (they listen to the session events).
 - Saved settings and a simple player profile on the device.
 - Online matches (server as referee), then matchmaking, friends and chat rooms.

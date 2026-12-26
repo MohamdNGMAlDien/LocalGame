@@ -11,6 +11,7 @@ try {
 }
 app.applyLang(lang);
 app.showHome();
+app.accounts.init(); // shows the guest profile, then checks whether somebody is signed in
 
 // Installable + works offline after the first visit (only in the built game, not while developing)
 if ('serviceWorker' in navigator && import.meta.env && import.meta.env.PROD) {

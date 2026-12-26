@@ -86,3 +86,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .levels { display: flex; flex-direction: column; gap: 8px; }
 .btn.level { flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; }
 .btn.level small { color: var(--muted); font-size: .85rem; }
+
+/* account */
+.account-chip { background: transparent; border: 1px solid #34495a; color: var(--muted); border-radius: 999px; padding: 8px 16px; margin: 6px 0 18px; font-size: .9rem; }
+.modal .who { font-weight: 700; font-size: 1.1rem; margin: 0 0 4px; }
+.modal .note { color: var(--muted); font-size: .85rem; }
+.field { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid #34495a; background: #0f1b24; color: inherit; font-size: 1rem; }
+.auth-msg { color: #f0a08a; min-height: 1.2em; font-size: .9rem; }
