@@ -11,6 +11,7 @@
 // Not signed in = a guest: the profile then lives only on this device (LocalBackend).
 
 export const START_MERIT = 100; // merit points of a new player (a single number to change later)
+export const MIN_MERIT_ONLINE = 50; // a player with fewer merit points may not play online (decision: low merit blocks online play)
 
 export const newProfile = (name) => ({ name, merit: START_MERIT, played: 0, wins: 0 });
 

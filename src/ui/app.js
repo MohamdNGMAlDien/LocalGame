@@ -5,7 +5,9 @@ import { t, setLang, getLang, dirOf, LANGS } from '../i18n/index.js';
 import { Session, HumanController } from '../game/session.js';
 import { AIController } from '../game/aiController.js';
 import { LEVELS } from '../ai/levels.js';
-import { Accounts, LocalBackend } from '../account/accounts.js';
+import { Accounts, LocalBackend, MIN_MERIT_ONLINE } from '../account/accounts.js';
+import { OnlineMatch } from '../online/match.js';
+import { normalizeCode } from '../online/rooms.js';
 import { countPieces } from '../core/rules.js';
 import { BoardView } from './boardView.js';
 
@@ -74,10 +76,7 @@ export class App {
     const menu = el('div', 'menu');
     menu.appendChild(button('btn primary', t('playAI'), () => this.showLevels()));
     menu.appendChild(button('btn', t('playLocal'), () => this.startGame({ mode: 'local' })));
-    const online = button('btn', '', null, true);
-    online.appendChild(el('span', '', t('playOnline')));
-    online.appendChild(el('span', 'badge', t('soon')));
-    menu.appendChild(online);
+    menu.appendChild(button('btn', t('playOnline'), () => this.showOnline()));
     menu.appendChild(button('btn ghost', t('howTo'), () => this.showRules()));
     home.appendChild(menu);
 
@@ -169,6 +168,87 @@ export class App {
     return t('authFailed');
   }
 
+  // ---------------------------------------------------------------- online friendly matches (rooms)
+  async _roomService() {
+    if (!this.rooms) this.rooms = await import('../online/firebaseRooms.js').then((m) => m.createFirebaseRooms());
+    return this.rooms;
+  }
+
+  _roomError(e) {
+    const code = String((e && e.code) || '');
+    if (code === 'room/not-found') return t('roomNotFound');
+    if (code === 'room/full') return t('roomFull');
+    if (code === 'room/own') return t('roomOwn');
+    if (code.includes('permission-denied')) return t('onlineSetup');
+    if (/network|offline|unavailable/.test(code) || !code) return t('authNetwork');
+    return t('authFailed');
+  }
+
+  showOnline() {
+    const box = this._modal(t('onlineTitle'));
+    const a = this.accounts;
+    if (!a.signedIn) {
+      box.body.appendChild(el('p', '', t('onlineNeedAccount')));
+      box.actions.appendChild(button('btn primary', t('account'), () => (box.close(), this.showAccount())));
+      box.actions.appendChild(button('btn ghost', t('back'), () => box.close()));
+      return;
+    }
+    if (a.profile.merit < MIN_MERIT_ONLINE) {
+      box.body.appendChild(el('p', '', t('onlineLowMerit', { n: a.profile.merit, min: MIN_MERIT_ONLINE })));
+      box.actions.appendChild(button('btn ghost', t('back'), () => box.close()));
+      return;
+    }
+    const msg = el('p', 'auth-msg');
+    const input = el('input', 'field code');
+    input.placeholder = t('roomCode');
+    input.maxLength = 8;
+    input.autocapitalize = 'characters';
+    box.body.append(input, msg);
+    const run = async (fn) => {
+      msg.textContent = t('wait');
+      try {
+        await fn();
+      } catch (e) {
+        msg.textContent = this._roomError(e);
+      }
+    };
+    box.actions.append(
+      button('btn primary', t('createRoom'), () => run(() => this._createRoom(box))),
+      button('btn', t('joinRoom'), () => run(async () => {
+        const code = normalizeCode(input.value);
+        const service = await this._roomService();
+        const room = await service.join(code, a.user);
+        box.close();
+        this._startOnline(service, code, room, 1);
+      })),
+      button('btn ghost', t('back'), () => box.close()),
+    );
+  }
+
+  async _createRoom(lobby) {
+    const service = await this._roomService();
+    const { code } = await service.create(this.accounts.user);
+    lobby.close();
+    const box = this._modal(t('waitingFriend'));
+    box.body.appendChild(el('p', 'room-code', code));
+    let stop = null;
+    const leave = () => {
+      stop?.();
+      box.close();
+    };
+    box.actions.appendChild(button('btn ghost', t('cancel'), () => (service.cancel(code).catch(() => {}), leave())));
+    stop = service.watch(code, (room) => {
+      if (room && room.guest && box.body.isConnected) {
+        leave();
+        this._startOnline(service, code, room, 0);
+      }
+    });
+  }
+
+  _startOnline(service, code, room, side) {
+    this.startGame({ mode: 'online', service, code, room, side, names: [room.host.name, room.guest.name] });
+  }
+
   // the choice of the computer's level
   showLevels() {
     const box = this._modal(t('levelTitle'));
@@ -202,7 +282,14 @@ export class App {
     this.where = 'game';
     this.setup = setup;
     this.human = new HumanController(); // in a local game one person-controller serves both players: they share the device
-    if (setup.mode === 'ai') {
+    this.bottom = setup.mode === 'online' ? setup.side : 0; // the player who sits at the bottom of this screen
+    if (setup.mode === 'online') {
+      this.match = new OnlineMatch({
+        service: setup.service, code: setup.code, side: setup.side, room: setup.room, mine: this.human,
+        onError: () => this._connectionLost(),
+      });
+      this.session = this.match.session;
+    } else if (setup.mode === 'ai') {
       this.ai = new AIController(undefined, setup.level, { onThinking: (on) => this._thinking(on) });
       this.session = new Session({ controllers: [this.human, this.ai] });
     } else {
@@ -212,20 +299,20 @@ export class App {
     this.context = null;
 
     const game = el('div', 'screen game');
-    this.topBar = this._playerBar(1, setup.mode !== 'ai'); // against the computer nobody sits across the table: no upside-down bar
-    this.bottomBar = this._playerBar(0, false);
+    this.topBar = this._playerBar(1 - this.bottom, setup.mode === 'local'); // only on a shared device does the other player sit across the table
+    this.bottomBar = this._playerBar(this.bottom, false);
     this.status = el('div', 'status');
     this.counter = el('div', 'counter');
     this.offerBox = el('div', 'offer hidden');
     this.toastBox = el('div', 'toast hidden');
-    this.board = new BoardView((cell) => this._tap(cell));
+    this.board = new BoardView((cell) => this._tap(cell), { flip: this.bottom === 1 });
     const wrap = el('div', 'board-wrap');
     wrap.appendChild(this.board.el);
     const tools = el('div', 'tools');
     this.stopBtn = button('btn small stop hidden', t('stop'), () => this._stopJumping());
     tools.appendChild(this.stopBtn);
-    tools.appendChild(button('btn small', t('restart'), () => this._confirmRestart()));
-    tools.appendChild(button('btn small ghost', t('menu'), () => this.showHome()));
+    if (setup.mode !== 'online') tools.appendChild(button('btn small', t('restart'), () => this._confirmRestart()));
+    tools.appendChild(button('btn small ghost', t('menu'), () => this._leaveToMenu()));
     game.append(this.topBar.el, wrap, this.status, this.counter, this.offerBox, this.bottomBar.el, tools, this.toastBox);
     this._screen(game);
 
@@ -236,7 +323,22 @@ export class App {
       this._refresh();
     };
     this.session.on((event) => this._onEvent(event));
-    this.session.run();
+    if (this.match) this.match.run();
+    else this.session.run();
+  }
+
+  // the menu button: an online match still running would be given up, so ask first
+  _leaveToMenu() {
+    if (this.setup.mode !== 'online' || !this.session || this.session.state.result) return this.showHome();
+    const box = this._modal(t('confirmLeave'));
+    box.actions.appendChild(button('btn primary', t('yes'), () => (box.close(), this.showHome())));
+    box.actions.appendChild(button('btn ghost', t('no'), () => box.close()));
+  }
+
+  _connectionLost() {
+    this.showHome();
+    const box = this._modal(t('connLost'));
+    box.actions.appendChild(button('btn primary', t('close'), () => box.close()));
   }
 
   _onEvent(event) {
@@ -253,6 +355,7 @@ export class App {
   }
 
   _name(player) {
+    if (this.setup && this.setup.mode === 'online') return player === this.setup.side ? t('you') : this.setup.names[player];
     if (this.setup && this.setup.mode === 'ai') return player === 0 ? t('you') : t('computer', { level: t(`level${this.setup.level}`) });
     return t(player === 0 ? 'player1' : 'player2');
   }
@@ -272,7 +375,9 @@ export class App {
   }
 
   _leaveGame() {
-    if (this.session) this.session.stop();
+    if (this.match) this.match.close(); // an online match still running counts as given up
+    else if (this.session) this.session.stop();
+    this.match = null;
     this._stopOffer();
     clearTimeout(this.toastTimer);
     this.session = null;
@@ -287,10 +392,10 @@ export class App {
     const s = this.session.state;
     const n = countPieces(s);
     const line = (player) => `${t('pieces', { n: n[player] })} · ${t('points', { n: s.score[player] })}`;
-    this.topBar.count.textContent = line(1);
-    this.bottomBar.count.textContent = line(0);
-    this.topBar.el.classList.toggle('active', !s.result && s.turn === 1);
-    this.bottomBar.el.classList.toggle('active', !s.result && s.turn === 0);
+    this.topBar.count.textContent = line(this.topBar.player);
+    this.bottomBar.count.textContent = line(this.bottomBar.player);
+    this.topBar.el.classList.toggle('active', !s.result && s.turn === this.topBar.player);
+    this.bottomBar.el.classList.toggle('active', !s.result && s.turn === this.bottomBar.player);
     const name = this._name(s.turn);
     const aiTurn = this.setup.mode === 'ai' && s.turn === 1;
     this.status.textContent = s.result ? '' : aiTurn ? t('thinking') : s.chain !== null ? t('mustContinue') : t('turnOf', { name });
@@ -348,7 +453,8 @@ export class App {
     this.offerBox.textContent = '';
     this.offerBox.className = 'offer';
     this.offerBox.append(text);
-    if (this.setup.mode !== 'ai' || player === 0) this.offerBox.append(button('btn small danger', t('resign'), () => this.session && this.session.resign(player))); // the computer never gives up
+    const mine = this.setup.mode === 'local' || player === this.bottom; // nobody resigns for the computer or for the friend
+    if (mine) this.offerBox.append(button('btn small danger', t('resign'), () => (this.match ? this.match.resign() : this.session && this.session.resign(player))));
     this.offerTimer = setInterval(() => {
       left = Math.max(0, left - 1);
       draw();
@@ -381,8 +487,8 @@ export class App {
       box.body.appendChild(el('p', '', t(reason)));
       box.body.appendChild(el('p', 'score-line', t('scoreLine', { a: names[0], sa: result.score[0], b: names[1], sb: result.score[1] })));
       result.merit.forEach((m, i) => m < 0 && box.body.appendChild(el('p', 'merit', t('meritLost', { n: -m, name: names[i] }))));
-      box.actions.appendChild(button('btn primary', t('playAgain'), () => (box.close(), this.startGame(this.setup))));
-      box.actions.appendChild(button('btn ghost', t('menu'), () => (box.close(), this.showHome())));
+      if (this.setup.mode !== 'online') box.actions.appendChild(button('btn primary', t('playAgain'), () => (box.close(), this.startGame(this.setup))));
+      box.actions.appendChild(button(this.setup.mode === 'online' ? 'btn primary' : 'btn ghost', t('menu'), () => (box.close(), this.showHome())));
     }, 600);
   }
 }

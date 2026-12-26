@@ -1,13 +1,10 @@
 // The online accounts, with Firebase (sign-in + the Firestore database). Loaded only when needed.
 // Data: collection "users", one document per player (its id is the player's id): { name, merit, played, wins }.
-import { firebaseConfig } from './config.js';
+import { getFirebase } from './firebaseCore.js';
 import { newProfile } from './accounts.js';
 
 export async function createFirebaseBackend() {
-  const [{ initializeApp }, auth, fs] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
-  const app = initializeApp(firebaseConfig);
-  const authService = auth.getAuth(app);
-  const db = fs.getFirestore(app);
+  const { auth, fs, authService, db } = await getFirebase();
   const toUser = (u) => (u ? { id: u.uid, name: u.displayName || (u.email ? u.email.split('@')[0] : '') } : null);
   const ref = (id) => fs.doc(db, 'users', id);
 

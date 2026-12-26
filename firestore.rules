@@ -13,5 +13,18 @@ service cloud.firestore {
       allow update: if request.auth != null && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'merit', 'played', 'wins']);
     }
+
+    // Friendly online matches: a room is a document whose id is the room code.
+    // Anyone signed in may open a room by its code; only the two players may change it. (No listing of rooms.)
+    // NOTE: moves are checked by the players' phones with the real rules; a server referee comes with ranked matches.
+    match /rooms/{code} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.host.id == request.auth.uid
+        && request.resource.data.moves.size() == 0 && request.resource.data.guest == null;
+      allow update: if request.auth != null && (
+        resource.data.host.id == request.auth.uid
+        || (resource.data.guest != null && resource.data.guest.id == request.auth.uid)
+        || (resource.data.guest == null && request.resource.data.guest.id == request.auth.uid));
+    }
   }
 }

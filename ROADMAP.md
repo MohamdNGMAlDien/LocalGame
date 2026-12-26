@@ -13,4 +13,4 @@ Next (one small step at a time)
 - (done: guest and account profile with merit and statistics.) Next for accounts: friends, ranked rules, server-side results.
 - Sounds and small effects (they listen to the session events).
 - Saved settings and a simple player profile on the device.
-- Online matches (server as referee), then matchmaking, friends and chat rooms.
+- Online stage 1 done (rooms with a code). Next: stage 2 (random opponent, move timer, dropped connections, rematch), then stage 3 (server referee, ranked matches, merit), friends and chat.

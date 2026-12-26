@@ -13,12 +13,14 @@ const div = (cls) => {
 };
 
 export class BoardView {
-  /** @param {(cell:number)=>void} onTap */
-  constructor(onTap) {
+  /** @param {(cell:number)=>void} onTap   @param {{flip?:boolean}} options  flip = turn the board round (the player of side 1 sits at the bottom) */
+  constructor(onTap, { flip = false } = {}) {
+    this.flip = flip;
     this.el = div('board');
     this.cells = [];
     this.pieceLayer = div('piece-layer');
     this.pieces = new Map(); // cell -> piece element
+    const built = [];
     for (let i = 0; i < CELLS; i++) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -26,13 +28,16 @@ export class BoardView {
       b.dataset.cell = String(i);
       b.addEventListener('click', () => onTap(i));
       this.cells.push(b);
-      this.el.appendChild(b);
+      built.push(b);
     }
+    // the cells are drawn in screen order; with a turned board the last cell comes first
+    for (let d = 0; d < CELLS; d++) this.el.appendChild(built[flip ? CELLS - 1 - d : d]);
     this.el.appendChild(this.pieceLayer);
   }
 
   _place(piece, cell) {
-    piece.style.transform = `translate(${colOf(cell) * 100}%, ${rowOf(cell) * 100}%)`;
+    const shown = this.flip ? CELLS - 1 - cell : cell;
+    piece.style.transform = `translate(${colOf(shown) * 100}%, ${rowOf(shown) * 100}%)`;
   }
 
   reset(board) {
