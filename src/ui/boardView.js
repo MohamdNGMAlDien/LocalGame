@@ -70,6 +70,6 @@ export class BoardView {
     for (const c of this.cells) c.classList.remove('selected', 'target', 'capture');
     if (selected === null) return;
     this.cells[selected].classList.add('selected');
-    for (const m of moves) this.cells[m.to].classList.add(m.capture === null ? 'target' : 'capture');
+    for (const m of moves) if (!m.stop) this.cells[m.to].classList.add(m.capture === null ? 'target' : 'capture');
   }
 }

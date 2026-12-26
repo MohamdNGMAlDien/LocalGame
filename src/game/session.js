@@ -6,20 +6,32 @@
 // - a player on another phone       -> a RemoteController (later; it returns the move when it arrives over the network)
 // All of them plug in the same way, so adding a way to play never changes the rules or the session.
 //
-// Things that happen are announced as events (see applyMove in core/rules.js, plus 'start' and 'stop'):
+// Things that happen are announced as events (see applyMove in core/rules.js, plus the ones below):
 // the screen animates them, sound and effects can react to them, and later the same events can be sent to spectators.
+//   'start', 'stop'
+//   'resignOffer'  { player, seconds }   a hopeless position: that player may give up; the clock is running
+//   'resignOfferCleared'                 the position is no longer hopeless
+//   'resign'                             a player gave up (from core/rules.js)
 
-import { createGame, legalMoves, applyMove, withDefaults } from '../core/rules.js';
+import { createGame, legalMoves, applyMove, withDefaults, resignOffer, resign, adjudicate } from '../core/rules.js';
+
+const realTimers = { set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id) };
 
 export class Session {
-  /** @param {{rules?:object, controllers:[object,object], state?:object}} options  state = continue a saved game */
-  constructor({ rules, controllers, state }) {
+  /**
+   * @param {{rules?:object, controllers:[object,object], state?:object, random?:()=>number, timers?:{set:Function,clear:Function}}} options
+   *   state = continue a saved game; random = source of chance (the online server will give its own); timers = replaceable clock (tests)
+   */
+  constructor({ rules, controllers, state, random, timers }) {
     this.rules = withDefaults(rules);
     this.controllers = controllers;
-    this.state = state || createGame(this.rules);
+    this.random = random || Math.random;
+    this.timers = timers || realTimers;
+    this.state = state || createGame(this.rules, this.random);
     this.history = []; // every move played: [{ from, to }], enough to replay the whole game
     this.listeners = new Set();
     this.stopped = false;
+    this.offer = null; // { player, timer } while a hopeless position is being timed
   }
 
   /** Listen to events. Returns a function that stops listening. */
@@ -35,11 +47,12 @@ export class Session {
   /** Plays the whole game. Resolves with the result when the game ends (or null if it was stopped). */
   async run() {
     this._emit({ type: 'start' });
+    this._updateOffer();
     while (!this.state.result && !this.stopped) {
       const player = this.state.turn;
       const moves = legalMoves(this.state, this.rules);
       const move = await this.controllers[player].chooseMove({ state: this.state, moves, player });
-      if (this.stopped) break;
+      if (this.stopped || this.state.result) break; // stopped, or ended meanwhile (resigned, time over)
       this.play(move);
     }
     return this.state.result;
@@ -47,16 +60,61 @@ export class Session {
 
   /** Applies one move (throws when it is illegal). Used by run(); also usable to replay a saved game. */
   play(move) {
-    const { state, events } = applyMove(this.state, move, this.rules);
-    this.state = state;
+    const { state, events } = applyMove(this.state, move, this.rules, this.random);
     this.history.push({ from: move.from, to: move.to });
+    this._apply(state, events);
+  }
+
+  /** The player gives up. (The screen offers this when the position is hopeless; the rules allow it at any time.) */
+  resign(player) {
+    if (this.state.result || this.stopped) return;
+    const { state, events } = resign(this.state, player, this.rules);
+    this._apply(state, events);
+    this._releaseControllers();
+  }
+
+  _apply(state, events) {
+    this.state = state;
     for (const e of events) this._emit(e);
+    this._updateOffer();
+  }
+
+  _releaseControllers() {
+    for (const c of this.controllers) c.cancel?.();
+  }
+
+  // starts / stops the clock of a hopeless position
+  _updateOffer() {
+    const player = this.state.result ? null : resignOffer(this.state, this.rules);
+    if (player === null) {
+      if (this.offer) {
+        this.timers.clear(this.offer.timer);
+        this.offer = null;
+        if (!this.state.result) this._emit({ type: 'resignOfferCleared' });
+      }
+      return;
+    }
+    if (this.offer && this.offer.player === player) return; // already running: it keeps its time
+    if (this.offer) this.timers.clear(this.offer.timer);
+    this.offer = { player, timer: this.timers.set(() => this._timeUp(), this.rules.resignSeconds * 1000) };
+    this._emit({ type: 'resignOffer', player, seconds: this.rules.resignSeconds });
+  }
+
+  // nobody gave up in time: the match is decided
+  _timeUp() {
+    this.offer = null;
+    if (this.state.result || this.stopped) return;
+    const { state, events } = adjudicate(this.state, this.rules);
+    this._apply(state, events);
+    this._releaseControllers();
   }
 
   /** Ends the session early (new game, back to the menu). Waiting controllers are cancelled. */
   stop() {
     this.stopped = true;
-    for (const c of this.controllers) c.cancel?.();
+    if (this.offer) this.timers.clear(this.offer.timer);
+    this.offer = null;
+    this._releaseControllers();
     this._emit({ type: 'stop' });
   }
 }
@@ -90,7 +148,7 @@ export class HumanController {
   }
 
   cancel() {
-    this.pending?.resolve({ from: -1, to: -1 }); // lets run() finish; the session is already stopped and ignores it
+    this.pending?.resolve({ from: -1, to: -1 }); // lets run() finish; the session is already over and ignores it
     this.pending = null;
   }
 }

@@ -42,8 +42,8 @@ Two ideas make later growth cheap:
 | Online matches | a server (Node, same `core/rules.js`) is the referee: it validates each move and relays it. The client gets a `RemoteController`. Moves and states are JSON already. |
 | Matchmaking, friends, chat rooms | the server side + new screens in `src/ui/`; the game session is not involved in them |
 | Special effects and sounds | listeners on the session events (`session.on(...)`) |
-| Extra rules (compulsory capture, chain jumps, draw rules, special pieces or cells) | options in `DEFAULT_RULES` (`mustCapture`, `multiJump`, `blockedLoses`, `quietMoveLimit` exist and are tested but switched off); new rules are added next to them |
+| Changing a rule or a number (points, penalties, repeat limit, resign time) | `DEFAULT_RULES` in `src/core/rules.js`; new rules and special pieces or cells are added next to them |
 | More languages | one more block in `src/i18n/index.js` (a test checks that no text is missing) |
-| Accounts, profiles, saved progress | a profile module next to `session`, stored first on the device, later on the server |
+| Accounts, profiles, merit points | the rules already report each match's merit change (`result.merit`); a profile module next to `session` stores it, first on the device, later on the server |
 
 The rules as implemented are written in plain words in [docs/RULES.md](docs/RULES.md).
