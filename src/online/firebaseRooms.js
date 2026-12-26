@@ -41,7 +41,33 @@ export async function createFirebaseRooms() {
       return room;
     },
 
-    watch: (code, cb) => fs.onSnapshot(ref(code), (snap) => cb(snap.exists() ? snap.data() : null), () => cb(null)),
+    // The live connection can sleep (the page in the background, a weak network). So, besides listening, the room is also
+    // re-read every few seconds while the page is visible, and at once when the page comes back or the internet returns.
+    watch(code, cb) {
+      let stopped = false;
+      const pull = async () => {
+        try {
+          const snap = await fs.getDoc(ref(code));
+          if (!stopped) cb(snap.exists() ? snap.data() : null);
+        } catch {
+          /* no connection right now: the next try will do */
+        }
+      };
+      const unlisten = fs.onSnapshot(ref(code), (snap) => cb(snap.exists() ? snap.data() : null), () => {});
+      const wake = () => { if (!document.hidden) pull(); };
+      const timer = setInterval(wake, 4000);
+      document.addEventListener('visibilitychange', wake);
+      window.addEventListener('online', wake);
+      window.addEventListener('focus', wake);
+      return () => {
+        stopped = true;
+        unlisten();
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', wake);
+        window.removeEventListener('online', wake);
+        window.removeEventListener('focus', wake);
+      };
+    },
 
     async pushMove(code, ply, text) {
       await fs.runTransaction(db, async (tx) => {

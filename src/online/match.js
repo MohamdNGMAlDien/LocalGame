@@ -75,6 +75,7 @@ export class OnlineMatch {
       if (!this.session.state.result) this._fail(Object.assign(new Error('room gone'), { code: 'room/not-found' }));
       return;
     }
+    if (this.room && room.moves.length < this.room.moves.length) return; // an older copy of the room arrived late: ignore it
     this.room = room;
     if (room.resigned !== null && room.resigned !== this.side && !this.session.state.result) this.session.resign(room.resigned);
     else this._deliver();

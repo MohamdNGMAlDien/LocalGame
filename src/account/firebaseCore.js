@@ -7,7 +7,7 @@ export function getFirebase() {
     connection = (async () => {
       const [{ initializeApp }, auth, fs] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
       const app = initializeApp(firebaseConfig);
-      return { auth, fs, authService: auth.getAuth(app), db: fs.getFirestore(app) };
+      return { auth, fs, authService: auth.getAuth(app), db: fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true }) // some mobile networks block the live connection: then it switches to plain requests };
     })();
     connection.catch(() => { connection = null; }); // try again next time (e.g. when the internet comes back)
   }
