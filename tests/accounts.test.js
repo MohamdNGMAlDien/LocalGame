@@ -22,6 +22,7 @@ function fakeOnline() {
     async signOut() { listener(null); },
     async load(id) { return profiles[id]; },
     async apply(id, change, current) { profiles[id] = addChange(current, change); return profiles[id]; },
+    async update(id, patch, current) { profiles[id] = { ...current, ...patch }; return profiles[id]; },
     profiles,
   };
 }
@@ -68,4 +69,20 @@ test('when the online service cannot load, the player stays a guest', async () =
   await a.init();
   assert.equal(a.signedIn, false);
   await assert.rejects(() => a.signIn('a@b.c', 'x'));
+});
+
+test('the player can change the name and the picture; wrong values are refused', async () => {
+  const online = fakeOnline();
+  const a = new Accounts({ guestBackend: new LocalBackend(memory()), onlineBackend: async () => online, guestName: 'ضيف' });
+  await a.init();
+  await a.updateProfile({ name: 'Nour', avatar: 'p:3' });
+  assert.equal(a.name, 'Nour', 'a guest can have a name too');
+  assert.equal(a.avatar, 'p:3');
+  await a.signUp('Sara', 'a@b.c', 'secret1');
+  await flush();
+  await a.updateProfile({ avatar: 'data:image/jpeg;base64,AAAA' });
+  assert.equal(online.profiles.u1.avatar, 'data:image/jpeg;base64,AAAA');
+  await assert.rejects(() => a.updateProfile({ name: '   ' }), { code: 'need-name' });
+  await assert.rejects(() => a.updateProfile({ avatar: 'p:99' }), { code: 'bad-avatar' });
+  await assert.rejects(() => a.updateProfile({ avatar: 'http://evil/x.png' }), { code: 'bad-avatar' });
 });

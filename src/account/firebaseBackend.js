@@ -36,6 +36,11 @@ export async function createFirebaseBackend() {
       return created;
     },
 
+    async update(id, patch, current) {
+      await fs.updateDoc(ref(id), patch);
+      return { ...current, ...patch };
+    },
+
     async apply(id, change, current) {
       await fs.updateDoc(ref(id), { played: fs.increment(change.played), wins: fs.increment(change.wins), merit: fs.increment(change.merit) });
       return { ...current, played: current.played + change.played, wins: current.wins + change.wins, merit: current.merit + change.merit };
