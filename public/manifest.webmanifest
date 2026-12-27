@@ -1,6 +1,6 @@
 {
-  "name": "نط الكلب",
-  "short_name": "نط الكلب",
+  "name": "Local Table",
+  "short_name": "Local Table",
   "description": "لعبة لوح من 25 خانة: اقفز فوق قطع الخصم لتأكلها.",
   "start_url": "./",
   "scope": "./",
@@ -9,8 +9,8 @@
   "orientation": "portrait",
   "lang": "ar",
   "dir": "rtl",
-  "background_color": "#14202b",
-  "theme_color": "#14202b",
+  "background_color": "#101a24",
+  "theme_color": "#101a24",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

@@ -6,6 +6,7 @@ import { Session, HumanController } from '../game/session.js';
 import { AIController } from '../game/aiController.js';
 import { LEVELS } from '../ai/levels.js';
 import { Accounts, LocalBackend, MIN_MERIT_ONLINE } from '../account/accounts.js';
+import { THEMES, applyTheme, savedTheme } from './theme.js';
 import { OnlineMatch } from '../online/match.js';
 import { normalizeCode } from '../online/rooms.js';
 import { countPieces } from '../core/rules.js';
@@ -69,6 +70,10 @@ export class App {
     this._leaveGame();
     this.where = 'home';
     const home = el('div', 'screen home');
+    // the little board of the brand mark: the start position of the game
+    const mark = el('div', 'mark');
+    for (const c of 'bbbbbbbbbbbb.aaaaaaaaaaaa') mark.appendChild(el('i', c === '.' ? '' : c));
+    home.appendChild(mark);
     home.appendChild(el('h1', 'title', t('appName')));
     home.appendChild(el('p', 'tagline', t('tagline')));
     const me = button('account-chip', `${this.accounts.name} · ${t('meritLine', { n: this.accounts.profile.merit })}`, () => this.showAccount());
@@ -79,6 +84,18 @@ export class App {
     menu.appendChild(button('btn', t('playOnline'), () => this.showOnline()));
     menu.appendChild(button('btn ghost', t('howTo'), () => this.showRules()));
     home.appendChild(menu);
+
+    const themes = el('div', 'themes');
+    const current = document.documentElement.dataset.theme || savedTheme();
+    for (const th of THEMES) {
+      const sw = button(`swatch${th.id === current ? ' on' : ''}`, '', () => (applyTheme(th.id), this.showHome()));
+      sw.title = t(th.nameKey);
+      sw.setAttribute('aria-label', t(th.nameKey));
+      sw.style.background = `linear-gradient(135deg, ${th.swatch[0]} 50%, ${th.swatch[1]} 50%)`;
+      sw.style.boxShadow = `inset -8px -8px 0 -2px ${th.swatch[2]}, 0 0 0 1px var(--line)`;
+      themes.appendChild(sw);
+    }
+    home.appendChild(themes);
 
     const other = getLang() === 'ar' ? 'en' : 'ar';
     const foot = el('div', 'foot');

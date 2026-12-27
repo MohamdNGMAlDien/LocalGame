@@ -1,6 +1,8 @@
 import { App } from './ui/app.js';
 import { LANGS, DEFAULT_LANG } from './i18n/index.js';
+import { applyTheme, savedTheme } from './ui/theme.js';
 
+applyTheme(savedTheme());
 const app = new App(document.getElementById('app'));
 let lang = DEFAULT_LANG;
 try {
