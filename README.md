@@ -1,4 +1,4 @@
-# نط الكلب (LocalGame)
+# Local Table
 
 A 5 × 5 capture board game for phones. Two players can share one device, or one player can play against the computer (five levels); online play comes next.
 Open it in a browser, or install it on the phone from the browser menu ("Add to home screen"): it then opens full screen and works offline.
@@ -86,3 +86,6 @@ How it works: one player creates a room (a 5-letter code), the friend types it. 
 Each phone checks every move with `core/rules.js`. Leaving a running match counts as giving up. Needs an account and enough merit points (`MIN_MERIT_ONLINE`).
 Not yet: move timer, reconnecting after a drop, random opponents (next stage), a server referee and merit changes (ranked stage).
 
+## Look
+
+`src/ui/theme.js` + the `data-theme` blocks at the top of `src/ui/styles.css`: three colour themes (Night, Sand, Emerald), chosen with the three dots on the start screen and remembered on the device. All colours are variables, so a new look is only a new block of variables.
