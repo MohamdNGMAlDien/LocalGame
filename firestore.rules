@@ -8,10 +8,13 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['name', 'merit', 'played', 'wins'])
-        && request.resource.data.name is string && request.resource.data.name.size() <= 30;
+        && request.resource.data.keys().hasOnly(['name', 'avatar', 'merit', 'played', 'wins'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30
+        && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 12000;
       allow update: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'merit', 'played', 'wins']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'merit', 'played', 'wins'])
+        && (!('avatar' in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 12000))
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 30));
     }
 
     // Friendly online matches: a room is a document whose id is the room code.

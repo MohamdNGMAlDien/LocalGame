@@ -6,6 +6,8 @@ import { Session, HumanController } from '../game/session.js';
 import { AIController } from '../game/aiController.js';
 import { LEVELS } from '../ai/levels.js';
 import { Accounts, LocalBackend, MIN_MERIT_ONLINE } from '../account/accounts.js';
+import { avatarView } from './avatarView.js';
+import { PRESETS, PRESET_COLORS, ROBOT, fileToAvatar } from '../account/avatar.js';
 import { THEMES, applyTheme, savedTheme } from './theme.js';
 import { OnlineMatch } from '../online/match.js';
 import { normalizeCode } from '../online/rooms.js';
@@ -76,7 +78,8 @@ export class App {
     home.appendChild(mark);
     home.appendChild(el('h1', 'title', t('appName')));
     home.appendChild(el('p', 'tagline', t('tagline')));
-    const me = button('account-chip', `${this.accounts.name} · ${t('meritLine', { n: this.accounts.profile.merit })}`, () => this.showAccount());
+    const me = button('account-chip', '', () => this.showAccount());
+    me.append(avatarView(this.accounts.avatar, this.accounts.name, 26), el('span', '', `${this.accounts.name} · ${t('meritLine', { n: this.accounts.profile.merit })}`));
     home.appendChild(me);
     const menu = el('div', 'menu');
     menu.appendChild(button('btn primary', t('playAI'), () => this.showLevels()));
@@ -132,9 +135,12 @@ export class App {
       box.close();
       this.accountBox = null;
     };
-    box.body.appendChild(el('p', 'who', a.name));
-    box.body.appendChild(el('p', '', t('meritLine', { n: a.profile.merit })));
-    box.body.appendChild(el('p', '', t('statsLine', { p: a.profile.played, w: a.profile.wins })));
+    const head = el('div', 'profile-head');
+    const lines = el('div', 'profile-lines');
+    lines.append(el('p', 'who', a.name), el('p', '', t('meritLine', { n: a.profile.merit })), el('p', '', t('statsLine', { p: a.profile.played, w: a.profile.wins })));
+    head.append(avatarView(a.avatar, a.name, 64), lines);
+    box.body.appendChild(head);
+    box.body.appendChild(button('btn small', t('editProfile'), () => (close(), this.showProfileEdit())));
     if (a.signedIn) {
       box.actions.appendChild(button('btn ghost', t('signOut'), () => a.signOut()));
       box.actions.appendChild(button('btn primary', t('close'), close));
@@ -171,6 +177,60 @@ export class App {
       })),
       button('btn', t('googleSignIn'), () => run(() => a.signInGoogle())),
       button('btn ghost', t('close'), close),
+    );
+  }
+
+  // change the name and the picture
+  showProfileEdit() {
+    const a = this.accounts;
+    const box = this._modal(t('editProfile'));
+    let avatar = a.avatar;
+    const preview = el('div', 'avatar-preview');
+    const redraw = () => {
+      preview.textContent = '';
+      preview.appendChild(avatarView(avatar, name.value || a.name, 72));
+    };
+    const name = el('input', 'field');
+    name.value = a.name;
+    name.maxLength = 30;
+    name.placeholder = t('fieldName');
+    name.oninput = redraw;
+    const grid = el('div', 'avatar-grid');
+    PRESETS.forEach((emoji, i) => {
+      const b = button('avatar-pick', emoji, () => ((avatar = `p:${i}`), redraw()));
+      b.style.background = PRESET_COLORS[i];
+      grid.appendChild(b);
+    });
+    const msg = el('p', 'auth-msg');
+    const file = el('input');
+    file.type = 'file';
+    file.accept = 'image/*';
+    file.className = 'hidden';
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      try {
+        avatar = await fileToAvatar(file.files[0]);
+        msg.textContent = '';
+        redraw();
+      } catch {
+        msg.textContent = t('photoFailed');
+      }
+    };
+    redraw();
+    box.body.append(preview, name, el('p', 'note', t('chooseAvatar')), grid, file, msg);
+    box.actions.append(
+      button('btn primary', t('save'), async () => {
+        msg.textContent = t('wait');
+        try {
+          await a.updateProfile({ name: name.value, avatar });
+          box.close();
+        } catch (e) {
+          msg.textContent = this._authError(e);
+        }
+      }),
+      button('btn', t('uploadPhoto'), () => file.click()),
+      button('btn ghost', t('removePhoto'), () => ((avatar = ''), redraw())),
+      button('btn ghost', t('cancel'), () => box.close()),
     );
   }
 
@@ -234,7 +294,7 @@ export class App {
       button('btn', t('joinRoom'), () => run(async () => {
         const code = normalizeCode(input.value);
         const service = await this._roomService();
-        const room = await service.join(code, a.user);
+        const room = await service.join(code, this._me());
         box.close();
         this._startOnline(service, code, room, 1);
       })),
@@ -242,9 +302,15 @@ export class App {
     );
   }
 
+  // how this player shows to the friend in a room
+  _me() {
+    const a = this.accounts;
+    return { id: a.user.id, name: a.name, avatar: a.avatar };
+  }
+
   async _createRoom(lobby) {
     const service = await this._roomService();
-    const { code } = await service.create(this.accounts.user);
+    const { code } = await service.create(this._me());
     lobby.close();
     const box = this._modal(t('waitingFriend'));
     box.body.appendChild(el('p', 'room-code', code));
@@ -263,7 +329,7 @@ export class App {
   }
 
   _startOnline(service, code, room, side) {
-    this.startGame({ mode: 'online', service, code, room, side, names: [room.host.name, room.guest.name] });
+    this.startGame({ mode: 'online', service, code, room, side, names: [room.host.name, room.guest.name], avatars: [room.host.avatar || '', room.guest.avatar || ''] });
   }
 
   // the choice of the computer's level
@@ -377,6 +443,14 @@ export class App {
     return t(player === 0 ? 'player1' : 'player2');
   }
 
+  // the picture beside a player's name (none when two people share the device)
+  _avatarFor(player) {
+    const s = this.setup;
+    if (!s || s.mode === 'local') return null;
+    if (s.mode === 'ai') return avatarView(player === 0 ? this.accounts.avatar : ROBOT, this._name(player), 30);
+    return avatarView(player === s.side ? this.accounts.avatar : s.avatars[player], this._name(player), 30);
+  }
+
   _thinking(on) {
     this.thinkingNow = on;
     if (this.session) this._refresh();
@@ -387,7 +461,8 @@ export class App {
     const chip = el('span', `chip p${player}`);
     const name = el('span', 'name', this._name(player));
     const count = el('span', 'count');
-    el_.append(chip, name, count);
+    const pic = this._avatarFor(player);
+    el_.append(chip, ...(pic ? [pic] : []), name, count);
     return { el: el_, count, player };
   }
 

@@ -10,10 +10,12 @@
 //   backend.apply(userId, change)            change = { played, wins, merit } (numbers to ADD) -> profile
 // Not signed in = a guest: the profile then lives only on this device (LocalBackend).
 
+import { isValidAvatar } from './avatar.js';
+
 export const START_MERIT = 100; // merit points of a new player (a single number to change later)
 export const MIN_MERIT_ONLINE = 50; // a player with fewer merit points may not play online (decision: low merit blocks online play)
 
-export const newProfile = (name) => ({ name, merit: START_MERIT, played: 0, wins: 0 });
+export const newProfile = (name) => ({ name, avatar: '', merit: START_MERIT, played: 0, wins: 0 });
 
 export function addChange(profile, change) {
   return {
@@ -46,14 +48,21 @@ export class LocalBackend {
     return newProfile(name);
   }
 
-  async apply(_id, change, current) {
-    const next = addChange(current, change);
+  _save(next) {
     try {
       this.storage.setItem(this.key, JSON.stringify(next));
     } catch {
       /* no storage: the change is kept only while the game is open */
     }
     return next;
+  }
+
+  async apply(_id, change, current) {
+    return this._save(addChange(current, change));
+  }
+
+  async update(_id, patch, current) {
+    return this._save({ ...current, ...patch });
   }
 }
 
@@ -84,14 +93,14 @@ export class Accounts {
 
   /** Starts: shows the guest profile at once, then asks the online service whether somebody is already signed in. */
   async init() {
-    this.profile = await this.guest.load(null, this.guestName);
+    this.profile = await this.guest.load(null, '');
     this._emit();
     if (!this.getOnline) return;
     try {
       this.online = await this.getOnline();
       this.online.watch(async (user) => {
         this.user = user;
-        this.profile = user ? await this.online.load(user.id, user.name) : await this.guest.load(null, this.guestName);
+        this.profile = user ? await this.online.load(user.id, user.name) : await this.guest.load(null, '');
         this._emit();
       });
     } catch {
@@ -104,7 +113,11 @@ export class Accounts {
   }
 
   get name() {
-    return this.user ? this.profile.name || this.user.name : this.guestName;
+    return this.profile.name || (this.user ? this.user.name : this.guestName);
+  }
+
+  get avatar() {
+    return this.profile.avatar || '';
   }
 
   async _need() {
@@ -127,6 +140,23 @@ export class Accounts {
 
   async signOut() {
     if (this.online) await this.online.signOut();
+  }
+
+  /** Changes the name and/or the picture of the player: patch = { name?, avatar? } */
+  async updateProfile(patch) {
+    const next = {};
+    if (patch.name !== undefined) {
+      const name = String(patch.name).trim();
+      if (!name || name.length > 30) throw Object.assign(new Error('name'), { code: 'need-name' });
+      next.name = name;
+    }
+    if (patch.avatar !== undefined) {
+      if (!isValidAvatar(patch.avatar)) throw Object.assign(new Error('avatar'), { code: 'bad-avatar' });
+      next.avatar = patch.avatar;
+    }
+    const backend = this.user ? this.online : this.guest;
+    this.profile = await backend.update(this.user ? this.user.id : null, next, this.profile);
+    this._emit();
   }
 
   /** After a match: adds to the statistics and merit of whoever is playing (account or guest). */

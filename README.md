@@ -89,3 +89,8 @@ Not yet: move timer, reconnecting after a drop, random opponents (next stage), a
 ## Look
 
 `src/ui/theme.js` + the `data-theme` blocks at the top of `src/ui/styles.css`: three colour themes (Night, Sand, Emerald), chosen with the three dots on the start screen and remembered on the device. All colours are variables, so a new look is only a new block of variables.
+
+## Profile picture
+
+`src/account/avatar.js` (what an avatar is: none, one of 12 built-in pictures, the computer, or the player's own photo cut square and shrunk to 96x96, about 4 KB, stored in the profile) and `src/ui/avatarView.js` (draws it). The name and picture are edited from the account box, shown on the start screen, in the player bars against the computer and online, and sent to the friend through the room.
+
