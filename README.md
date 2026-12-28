@@ -94,3 +94,7 @@ Not yet: move timer, reconnecting after a drop, random opponents (next stage), a
 
 `src/account/avatar.js` (what an avatar is: none, one of 12 built-in pictures, the computer, or the player's own photo cut square and shrunk to 96x96, about 4 KB, stored in the profile) and `src/ui/avatarView.js` (draws it). The name and picture are edited from the account box, shown on the start screen, in the player bars against the computer and online, and sent to the friend through the room.
 
+## Sound
+
+`src/audio/sound.js`: all sounds are synthesized in the browser (no sound files): select, move, capture, chain, repeat warning, your turn (online), win, lose, draw. `app.js` (`_soundFor`) says which event makes which sound. A speaker button on the start screen and in the game switches sound off; the choice is remembered. To change a sound, edit its notes at the top of the file.
+
