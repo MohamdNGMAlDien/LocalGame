@@ -83,8 +83,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* start menu */
 .home { justify-content: center; gap: 6px; }
-.title { font-size: 2.6rem; margin: 0; letter-spacing: 1px; font-weight: 800; direction: ltr; }
-.tagline { margin: 0 0 22px; color: var(--muted); }
+.title { font-size: 2.6rem; margin: 0 0 22px; letter-spacing: 1px; font-weight: 800; direction: ltr; }
 .menu { display: flex; flex-direction: column; gap: 12px; width: min(100%, 360px); }
 .foot { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 18px; align-items: center; color: var(--muted); font-size: .85rem; }
 
@@ -195,3 +194,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .modal .btn:not(.primary) { border: 1px solid var(--line); }
 
 .swatch.speaker { font-size: 1.05rem; background: var(--panel); color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
+
+/* settings */
+.home { position: relative; }
+.gear { position: absolute; top: max(14px, env(safe-area-inset-top)); inset-inline-end: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 1.4rem; padding: 0; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.setting .label { color: var(--text); }
+.ver-line { text-align: center; }
