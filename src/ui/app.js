@@ -6,6 +6,7 @@ import { Session, HumanController } from '../game/session.js';
 import { AIController } from '../game/aiController.js';
 import { LEVELS } from '../ai/levels.js';
 import { Accounts, LocalBackend, MIN_MERIT_ONLINE } from '../account/accounts.js';
+import { Sound } from '../audio/sound.js';
 import { avatarView } from './avatarView.js';
 import { PRESETS, PRESET_COLORS, ROBOT, fileToAvatar } from '../account/avatar.js';
 import { THEMES, applyTheme, savedTheme } from './theme.js';
@@ -43,6 +44,8 @@ export class App {
         guestName: t('guestName'),
       });
     this.accounts.on(() => this._accountChanged());
+    this.sound = new Sound();
+    document.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true }); // browsers allow sound only after a touch
   }
 
   _accountChanged() {
@@ -101,6 +104,12 @@ export class App {
       sw.style.boxShadow = `inset -8px -8px 0 -2px ${th.swatch[2]}, 0 0 0 1px var(--line)`;
       themes.appendChild(sw);
     }
+    const speaker = button('swatch speaker', this.sound.enabled ? '🔊' : '🔇', () => {
+      this.sound.setEnabled(!this.sound.enabled);
+      speaker.textContent = this.sound.enabled ? '🔊' : '🔇';
+    });
+    speaker.setAttribute('aria-label', t('soundToggle'));
+    themes.appendChild(speaker);
     home.appendChild(themes);
 
     const other = getLang() === 'ar' ? 'en' : 'ar';
@@ -437,6 +446,12 @@ export class App {
     this.stopBtn = button('btn small stop hidden', t('stop'), () => this._stopJumping());
     tools.appendChild(this.stopBtn);
     if (setup.mode !== 'online') tools.appendChild(button('btn small', t('restart'), () => this._confirmRestart()));
+    const speaker = button('btn small ghost', this.sound.enabled ? '🔊' : '🔇', () => {
+      this.sound.setEnabled(!this.sound.enabled);
+      speaker.textContent = this.sound.enabled ? '🔊' : '🔇';
+    });
+    speaker.setAttribute('aria-label', t('soundToggle'));
+    tools.appendChild(speaker);
     tools.appendChild(button('btn small ghost', t('menu'), () => this._leaveToMenu()));
     game.append(this.topBar.el, wrap, this.status, this.counter, this.offerBox, this.bottomBar.el, tools, this.toastBox);
     this._screen(game);
@@ -466,8 +481,31 @@ export class App {
     box.actions.appendChild(button('btn primary', t('close'), () => box.close()));
   }
 
+  // which sound goes with which event
+  _soundFor(event) {
+    const S = this.sound;
+    switch (event.type) {
+      case 'move': S.play('move'); break;
+      case 'capture': S.play('capture'); break;
+      case 'chain': setTimeout(() => S.play('chain'), 180); break;
+      case 'warn': case 'forced': S.play('warn'); break;
+      case 'turn':
+        // a soft chime when the friend has played and it is my turn again (I may be looking elsewhere)
+        if (this.setup.mode === 'online' && event.player === this.bottom) setTimeout(() => S.play('yourTurn'), 250);
+        break;
+      case 'end': {
+        const w = event.result.winner;
+        const mine = this.setup.mode === 'local' ? 'win' : w === this.bottom ? 'win' : 'lose';
+        setTimeout(() => S.play(w === null ? 'draw' : mine), 300);
+        break;
+      }
+      default:
+    }
+  }
+
   _onEvent(event) {
     this.board.handle(event);
+    this._soundFor(event);
     switch (event.type) {
       case 'warn': this._toast(t('warnRepeat'), 'warn'); break;
       case 'forced': this._toast(t('forcedRepeat'), 'warn'); break;
@@ -547,6 +585,7 @@ export class App {
     if (state.chain === null && state.board[cell] === player) {
       const movable = moves.some((m) => m.from === cell);
       this.selected = movable && this.selected !== cell ? cell : null; // tap again to un-select
+      if (this.selected !== null) this.sound.play('select');
       this._refresh();
       return;
     }
