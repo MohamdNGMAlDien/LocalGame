@@ -131,7 +131,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* dialogs */
 .modal-back { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
-.modal { background: var(--panel); border-radius: 18px; padding: 22px; width: min(100%, 380px); display: flex; flex-direction: column; gap: 14px; }
+.modal { background: var(--panel); border-radius: 18px; padding: 22px; width: min(100%, 380px); display: flex; flex-direction: column; gap: 14px; max-height: 92dvh; overflow-y: auto; }
 .modal h2 { margin: 0; }
 .modal-body p { margin: 0; color: var(--muted); }
 .rules { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }
@@ -175,3 +175,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .avatar-preview { display: flex; justify-content: center; }
 .avatar-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .avatar-pick { border: 0; border-radius: 50%; aspect-ratio: 1; font-size: 1.4rem; padding: 0; display: flex; align-items: center; justify-content: center; }
+
+/* profile card, tabs, password eye */
+.profile-card { display: flex; align-items: center; gap: 12px; width: min(100%, 340px); margin: 6px 0 20px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; color: var(--text); text-align: start; box-shadow: 0 4px 14px var(--shadow); }
+.profile-card .info { display: flex; flex-direction: column; flex: 1; gap: 2px; }
+.profile-card small { color: var(--muted); }
+.profile-card .go { color: var(--muted); font-size: 1.6rem; }
+.modal-body { display: flex; flex-direction: column; gap: 10px; }
+.tabs { display: flex; gap: 6px; background: var(--field); border-radius: 12px; padding: 4px; }
+.tab { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 10px; border-radius: 9px; font-size: 1rem; }
+.tab.on { background: var(--panel); color: var(--text); font-weight: 700; box-shadow: 0 1px 4px var(--shadow); }
+.form { display: flex; flex-direction: column; gap: 10px; }
+.form .field { margin-top: 0; }
+.pass { position: relative; }
+.pass .field { padding-inline-end: 48px; }
+.eye { position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; font-size: 1.2rem; padding: 8px; opacity: .55; }
+.eye.on { opacity: 1; }
+.form .link { background: none; border: 0; color: var(--accent); padding: 2px 0; text-align: start; font-size: .9rem; text-decoration: none; }
+.modal .btn:not(.primary) { border: 1px solid var(--line); }
