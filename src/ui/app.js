@@ -78,8 +78,11 @@ export class App {
     home.appendChild(mark);
     home.appendChild(el('h1', 'title', t('appName')));
     home.appendChild(el('p', 'tagline', t('tagline')));
-    const me = button('account-chip', '', () => this.showAccount());
-    me.append(avatarView(this.accounts.avatar, this.accounts.name, 26), el('span', '', `${this.accounts.name} · ${t('meritLine', { n: this.accounts.profile.merit })}`));
+    // the profile card at the top of the start screen: picture, name and merit; tap to open the account
+    const me = button('profile-card', '', () => this.showAccount());
+    const info = el('span', 'info');
+    info.append(el('strong', '', this.accounts.name), el('small', '', t('meritLine', { n: this.accounts.profile.merit })));
+    me.append(avatarView(this.accounts.avatar, this.accounts.name, 46), info, el('span', 'go', '‹'));
     home.appendChild(me);
     const menu = el('div', 'menu');
     menu.appendChild(button('btn primary', t('playAI'), () => this.showLevels()));
@@ -135,49 +138,87 @@ export class App {
       box.close();
       this.accountBox = null;
     };
+
+    // the profile card (guest or signed in): picture, name, merit, statistics
     const head = el('div', 'profile-head');
     const lines = el('div', 'profile-lines');
     lines.append(el('p', 'who', a.name), el('p', '', t('meritLine', { n: a.profile.merit })), el('p', '', t('statsLine', { p: a.profile.played, w: a.profile.wins })));
     head.append(avatarView(a.avatar, a.name, 64), lines);
     box.body.appendChild(head);
-    box.body.appendChild(button('btn small', t('editProfile'), () => (close(), this.showProfileEdit())));
+    box.body.appendChild(button('btn', t('editProfile'), () => (close(), this.showProfileEdit())));
+
     if (a.signedIn) {
       box.actions.appendChild(button('btn ghost', t('signOut'), () => a.signOut()));
-      box.actions.appendChild(button('btn primary', t('close'), close));
+      box.actions.appendChild(button('btn ghost', t('close'), close));
       return;
     }
+
+    // guest: sign in (email + password only) or create an account (name + email + password)
     box.body.appendChild(el('p', 'note', t('guestNote')));
+    const tabs = el('div', 'tabs');
+    const formIn = el('div', 'form');
+    const formUp = el('div', 'form hidden');
+    const tabIn = button('tab on', t('signIn'), () => show(true));
+    const tabUp = button('tab', t('signUp'), () => show(false));
+    tabs.append(tabIn, tabUp);
+    const show = (signIn) => {
+      formIn.classList.toggle('hidden', !signIn);
+      formUp.classList.toggle('hidden', signIn);
+      tabIn.classList.toggle('on', signIn);
+      tabUp.classList.toggle('on', !signIn);
+      msg.textContent = '';
+    };
     const field = (type, key, auto) => {
       const input = el('input', 'field');
       input.type = type;
       input.placeholder = t(key);
       input.autocomplete = auto;
-      box.body.appendChild(input);
       return input;
     };
-    const name = field('text', 'fieldName', 'nickname');
-    const email = field('email', 'fieldEmail', 'email');
-    const pass = field('password', 'fieldPassword', 'current-password');
+    // a password box with an eye to see what is typed
+    const passwordField = (auto) => {
+      const wrap = el('div', 'pass');
+      const input = field('password', 'fieldPassword', auto);
+      const eye = button('eye', '👁', () => {
+        const hidden = input.type === 'password';
+        input.type = hidden ? 'text' : 'password';
+        eye.classList.toggle('on', hidden);
+        eye.setAttribute('aria-label', t(hidden ? 'hidePassword' : 'showPassword'));
+      });
+      eye.type = 'button';
+      eye.setAttribute('aria-label', t('showPassword'));
+      wrap.append(input, eye);
+      return { wrap, input };
+    };
     const msg = el('p', 'auth-msg');
-    box.body.appendChild(msg);
-    const run = async (fn) => {
+    const run = async (fn, done = '') => {
       msg.textContent = t('wait');
       try {
         await fn();
-        msg.textContent = '';
+        msg.textContent = done;
       } catch (e) {
         msg.textContent = this._authError(e);
       }
     };
-    box.actions.append(
-      button('btn primary', t('signIn'), () => run(() => a.signIn(email.value, pass.value))),
-      button('btn', t('signUp'), () => run(async () => {
-        if (!name.value.trim()) throw Object.assign(new Error('name'), { code: 'need-name' });
-        await a.signUp(name.value, email.value, pass.value);
-      })),
-      button('btn', t('googleSignIn'), () => run(() => a.signInGoogle())),
-      button('btn ghost', t('close'), close),
-    );
+
+    const emailIn = field('email', 'fieldEmail', 'email');
+    const passIn = passwordField('current-password');
+    const forgot = button('link', t('forgotPassword'), () => run(async () => {
+      if (!emailIn.value.trim()) throw Object.assign(new Error('email'), { code: 'auth/missing-email' });
+      await a.resetPassword(emailIn.value);
+    }, t('resetSent')));
+    formIn.append(emailIn, passIn.wrap, forgot, button('btn primary', t('signIn'), () => run(() => a.signIn(emailIn.value, passIn.input.value))));
+
+    const nameUp = field('text', 'fieldName', 'nickname');
+    const emailUp = field('email', 'fieldEmail', 'email');
+    const passUp = passwordField('new-password');
+    formUp.append(nameUp, emailUp, passUp.wrap, button('btn primary', t('signUp'), () => run(async () => {
+      if (!nameUp.value.trim()) throw Object.assign(new Error('name'), { code: 'need-name' });
+      await a.signUp(nameUp.value, emailUp.value, passUp.input.value);
+    })));
+
+    box.body.append(tabs, formIn, formUp, msg);
+    box.actions.append(button('btn', t('googleSignIn'), () => run(() => a.signInGoogle())), button('btn ghost', t('close'), close));
   }
 
   // change the name and the picture
@@ -237,7 +278,8 @@ export class App {
   _authError(e) {
     const code = String((e && e.code) || '');
     if (code === 'need-name') return t('authNeedName');
-    if (/invalid-credential|wrong-password|user-not-found|invalid-email|missing-password|missing-email/.test(code)) return t('authBad');
+    if (/invalid-email|missing-email/.test(code)) return t('authEmail');
+    if (/invalid-credential|wrong-password|user-not-found|missing-password/.test(code)) return t('authBad');
     if (code.includes('email-already-in-use')) return t('authExists');
     if (code.includes('weak-password')) return t('authWeak');
     if (/network|offline/.test(code)) return t('authNetwork');

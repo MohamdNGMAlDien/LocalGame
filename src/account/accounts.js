@@ -138,6 +138,10 @@ export class Accounts {
     return (await this._need()).signInGoogle();
   }
 
+  async resetPassword(email) {
+    return (await this._need()).resetPassword(email.trim());
+  }
+
   async signOut() {
     if (this.online) await this.online.signOut();
   }

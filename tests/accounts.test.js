@@ -20,6 +20,7 @@ function fakeOnline() {
     },
     async signInGoogle() { throw Object.assign(new Error('x'), { code: 'auth/popup-closed-by-user' }); },
     async signOut() { listener(null); },
+    async resetPassword(email) { if (!email.includes('@')) throw Object.assign(new Error('x'), { code: 'auth/invalid-email' }); this.reset = email; },
     async load(id) { return profiles[id]; },
     async apply(id, change, current) { profiles[id] = addChange(current, change); return profiles[id]; },
     async update(id, patch, current) { profiles[id] = { ...current, ...patch }; return profiles[id]; },
@@ -85,4 +86,13 @@ test('the player can change the name and the picture; wrong values are refused',
   await assert.rejects(() => a.updateProfile({ name: '   ' }), { code: 'need-name' });
   await assert.rejects(() => a.updateProfile({ avatar: 'p:99' }), { code: 'bad-avatar' });
   await assert.rejects(() => a.updateProfile({ avatar: 'http://evil/x.png' }), { code: 'bad-avatar' });
+});
+
+test('password reset goes through the online service', async () => {
+  const online = fakeOnline();
+  const a = new Accounts({ guestBackend: new LocalBackend(memory()), onlineBackend: async () => online });
+  await a.init();
+  await a.resetPassword(' a@b.c ');
+  assert.equal(online.reset, 'a@b.c');
+  await assert.rejects(() => a.resetPassword('nope'), { code: 'auth/invalid-email' });
 });

@@ -26,6 +26,8 @@ export async function createFirebaseBackend() {
       return toUser((await auth.signInWithPopup(authService, new auth.GoogleAuthProvider())).user);
     },
 
+    resetPassword: (email) => auth.sendPasswordResetEmail(authService, email),
+
     signOut: () => auth.signOut(authService),
 
     async load(id, name) {
