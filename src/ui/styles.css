@@ -197,7 +197,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* settings */
 .home { position: relative; }
-.gear { position: absolute; top: max(14px, env(safe-area-inset-top)); inset-inline-end: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 1.4rem; padding: 0; }
+.gear { position: absolute; top: max(14px, env(safe-area-inset-top)); inset-inline-end: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 0; display: flex; align-items: center; justify-content: center; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .setting .label { color: var(--text); }
 .ver-line { text-align: center; }
