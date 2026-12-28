@@ -80,7 +80,6 @@ export class App {
     for (const c of 'bbbbbbbbbbbb.aaaaaaaaaaaa') mark.appendChild(el('i', c === '.' ? '' : c));
     home.appendChild(mark);
     home.appendChild(el('h1', 'title', t('appName')));
-    home.appendChild(el('p', 'tagline', t('tagline')));
     // the profile card at the top of the start screen: picture, name and merit; tap to open the account
     const me = button('profile-card', '', () => this.showAccount());
     const info = el('span', 'info');
@@ -91,33 +90,48 @@ export class App {
     menu.appendChild(button('btn primary', t('playAI'), () => this.showLevels()));
     menu.appendChild(button('btn', t('playLocal'), () => this.startGame({ mode: 'local' })));
     menu.appendChild(button('btn', t('playOnline'), () => this.showOnline()));
-    menu.appendChild(button('btn ghost', t('howTo'), () => this.showRules()));
     home.appendChild(menu);
 
-    const themes = el('div', 'themes');
-    const current = document.documentElement.dataset.theme || savedTheme();
-    for (const th of THEMES) {
-      const sw = button(`swatch${th.id === current ? ' on' : ''}`, '', () => (applyTheme(th.id), this.showHome()));
-      sw.title = t(th.nameKey);
-      sw.setAttribute('aria-label', t(th.nameKey));
-      sw.style.background = `linear-gradient(135deg, ${th.swatch[0]} 50%, ${th.swatch[1]} 50%)`;
-      sw.style.boxShadow = `inset -8px -8px 0 -2px ${th.swatch[2]}, 0 0 0 1px var(--line)`;
-      themes.appendChild(sw);
-    }
-    const speaker = button('swatch speaker', this.sound.enabled ? '🔊' : '🔇', () => {
-      this.sound.setEnabled(!this.sound.enabled);
-      speaker.textContent = this.sound.enabled ? '🔊' : '🔇';
-    });
-    speaker.setAttribute('aria-label', t('soundToggle'));
-    themes.appendChild(speaker);
-    home.appendChild(themes);
-
-    const other = getLang() === 'ar' ? 'en' : 'ar';
-    const foot = el('div', 'foot');
-    foot.appendChild(button('link', LANGS[other].name, () => (this.applyLang(other), this.showHome())));
-    foot.appendChild(el('span', 'ver', t('version', { id: buildId() })));
-    home.appendChild(foot);
+    home.appendChild(button('gear', '⚙', () => this.showSettings()));
     this._screen(home);
+  }
+
+  // the settings box: look, sound, language, how to play, version
+  showSettings() {
+    const box = this._modal(t('settings'));
+    const row = (label, ...controls) => {
+      const r = el('div', 'setting');
+      r.append(el('span', 'label', label), ...controls);
+      box.body.appendChild(r);
+      return r;
+    };
+    const themes = el('div', 'themes');
+    const drawThemes = () => {
+      themes.textContent = '';
+      const current = document.documentElement.dataset.theme || savedTheme();
+      for (const th of THEMES) {
+        const sw = button(`swatch${th.id === current ? ' on' : ''}`, '', () => (applyTheme(th.id), drawThemes()));
+        sw.title = t(th.nameKey);
+        sw.setAttribute('aria-label', t(th.nameKey));
+        sw.style.background = `linear-gradient(135deg, ${th.swatch[0]} 50%, ${th.swatch[1]} 50%)`;
+        sw.style.boxShadow = `inset -8px -8px 0 -2px ${th.swatch[2]}, 0 0 0 1px var(--line)`;
+        themes.appendChild(sw);
+      }
+    };
+    drawThemes();
+    row(t('themeLabel'), themes);
+    const speaker = button('btn small', '', () => {
+      this.sound.setEnabled(!this.sound.enabled);
+      paint();
+    });
+    const paint = () => (speaker.textContent = this.sound.enabled ? `🔊 ${t('soundOn')}` : `🔇 ${t('soundOff')}`);
+    paint();
+    row(t('soundToggle'), speaker);
+    const other = getLang() === 'ar' ? 'en' : 'ar';
+    row(t('languageLabel'), button('btn small', LANGS[other].name, () => (box.close(), this.applyLang(other), this.showHome(), this.showSettings())));
+    box.body.appendChild(button('btn', t('howTo'), () => (box.close(), this.showRules())));
+    box.body.appendChild(el('p', 'note ver-line', t('version', { id: buildId() })));
+    box.actions.appendChild(button('btn ghost', t('close'), () => box.close()));
   }
 
   showRules() {
