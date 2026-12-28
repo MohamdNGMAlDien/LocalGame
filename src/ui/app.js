@@ -92,7 +92,11 @@ export class App {
     menu.appendChild(button('btn', t('playOnline'), () => this.showOnline()));
     home.appendChild(menu);
 
-    home.appendChild(button('gear', '⚙', () => this.showSettings()));
+    // settings icon: three sliders, drawn as a picture so it takes the colours of the theme
+    const gear = button('gear', '', () => this.showSettings());
+    gear.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>';
+    gear.setAttribute('aria-label', t('settings'));
+    home.appendChild(gear);
     this._screen(home);
   }
 
